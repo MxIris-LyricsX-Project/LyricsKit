@@ -4,6 +4,7 @@ import Foundation
 @testable import LyricsService
 
 private struct StaticProvider: LyricsProvider {
+    var isAuthorized: Bool { get async { true } }
     let lyricsToYield: [Lyrics]
 
     var isAuthorized: Bool { get async { true } }
@@ -19,6 +20,7 @@ private struct StaticProvider: LyricsProvider {
 }
 
 private struct FailingProvider: LyricsProvider {
+    var isAuthorized: Bool { get async { true } }
     let error: Error
 
     var isAuthorized: Bool { get async { true } }
