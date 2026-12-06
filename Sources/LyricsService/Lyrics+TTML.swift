@@ -377,6 +377,7 @@ extension TTMLParser {
     /// Supported formats:
     /// - `SS.mmm` → seconds only
     /// - `M:SS.mmm` / `MM:SS.mmm` → minutes + seconds
+    /// - `H:MM:SS.mmm` / `HH:MM:SS.mmm` → hours + minutes + seconds
     static func parseTime(_ string: String?) -> TimeInterval {
         parseOptionalTime(string) ?? 0
     }
@@ -397,6 +398,18 @@ extension TTMLParser {
                 return nil
             }
             let time = minutes * 60 + seconds
+            return time.isFinite ? time : nil
+        case 3:
+            guard let hours = TimeInterval(parts[0]),
+                  let minutes = TimeInterval(parts[1]),
+                  let seconds = TimeInterval(parts[2]),
+                  hours.isFinite,
+                  minutes.isFinite,
+                  seconds.isFinite
+            else {
+                return nil
+            }
+            let time = hours * 3600 + minutes * 60 + seconds
             return time.isFinite ? time : nil
         default:
             return nil

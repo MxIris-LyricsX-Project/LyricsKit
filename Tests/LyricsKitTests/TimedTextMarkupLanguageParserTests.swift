@@ -102,4 +102,24 @@ struct TimedTextMarkupLanguageParserTests {
         #expect(line.attachments.timetag?.tags.map(\.index) == [0, 2])
         #expect(line.attachments.timetag?.tags.map(\.time) == [0, 1])
     }
+
+    @Test func lineTimingSupportsHourPrefixedTimestamps() throws {
+        let timedTextMarkupLanguageContent = """
+        <tt xmlns="http://www.w3.org/ns/ttml"
+            xmlns:itunes="http://music.apple.com/lyric-ttml-internal"
+            xml:lang="en" itunes:timing="Line">
+          <head><metadata><iTunesMetadata><translations/></iTunesMetadata></metadata></head>
+          <body dur="00:02:04.780"><div begin="00:00:05.720" end="00:02:04.780">
+            <p begin="00:00:05.720" end="00:00:08.410">First line</p>
+            <p begin="00:02:02.120" end="00:02:04.780">Last line</p>
+          </div></body>
+        </tt>
+        """
+
+        let lyrics = try #require(Lyrics(ttmlContent: timedTextMarkupLanguageContent))
+
+        #expect(lyrics.lines.map(\.position) == [5.720, 122.120])
+        #expect(lyrics.lines.map(\.content) == ["First line", "Last line"])
+        #expect(lyrics.lines.contains { $0.position != 0 || $0.attachments.timetag != nil })
+    }
 }
