@@ -11,7 +11,8 @@ extension Lyrics {
     /// compatibility representation, and imports `<iTunesMetadata>/<translations>`
     /// as per-line translation attachments (`tr:{lang}`).
     ///
-    /// Time formats: `SS.mmm`, `M:SS.mmm`, `MM:SS.mmm`
+    /// Time formats: `SS.mmm`, `M:SS.mmm`, `MM:SS.mmm`, and `H:MM:SS.mmm` /
+    /// `HH:MM:SS.mmm`, which line-timed lyrics use for every time.
     public convenience init?(ttmlContent xmlString: String) {
         guard let data = xmlString.data(using: .utf8) else { return nil }
         let parser = TTMLParser()
