@@ -11,7 +11,8 @@ import Regex
 // Once a release has shipped the rewrite without reports of misread lyrics,
 // delete this file, LyricsPatternEngine, the `.legacy` branches of
 // LyricsPatternMatching, LyricsPatternEngineTests, and LyricsCore's dependency
-// on the `Regex` package.
+// on the `Regex` package. LyricsX's Documentations/Internal/LyricsTextPatterns.md
+// lists the documentation that goes with them.
 
 // swiftlint:disable force_try
 private let legacyTimeTagRegex = Regex(#"\[([-+]?\d+):(\d+(?:\.\d+)?)\]"#)
