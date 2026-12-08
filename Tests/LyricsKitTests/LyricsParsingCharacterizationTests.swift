@@ -17,7 +17,7 @@ struct LyricsParsingCharacterizationTests {
     // MARK: - ID tags
 
     @Test(arguments: LyricsPatternEngine.allCases)
-    func idTagsAreTrimmedAndEmptyValuesDropped(engine: LyricsPatternEngine) throws {
+    func identifierTagsAreTrimmedAndEmptyValuesDropped(engine: LyricsPatternEngine) throws {
         try parse(with: engine) {
             let lyrics = try #require(Lyrics("""
             [ti: Title ]
@@ -32,7 +32,7 @@ struct LyricsParsingCharacterizationTests {
     }
 
     @Test(arguments: LyricsPatternEngine.allCases)
-    func aTimeTagIsNeverAnIDTag(engine: LyricsPatternEngine) throws {
+    func aTimeTagIsNeverAnIdentifierTag(engine: LyricsPatternEngine) throws {
         try parse(with: engine) {
             let lyrics = try #require(Lyrics("""
             [offset:500]
@@ -47,7 +47,7 @@ struct LyricsParsingCharacterizationTests {
     }
 
     @Test(arguments: LyricsPatternEngine.allCases)
-    func anIDTagValueRunsToTheLastBracketOfItsLine(engine: LyricsPatternEngine) throws {
+    func anIdentifierTagValueRunsToTheLastBracketOfItsLine(engine: LyricsPatternEngine) throws {
         try parse(with: engine) {
             let lyrics = try #require(Lyrics("""
             [ti:a]b[c]

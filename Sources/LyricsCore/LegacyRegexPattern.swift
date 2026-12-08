@@ -34,7 +34,7 @@ private let legacyRangeAttachmentRegex = Regex(#"<([^,]+,\d+,\d+)>"#)
 /// `LyricsPatternMatching`'s answers from the patterns above, taking each
 /// capture the way the code that used them did.
 enum LegacyLyricsPatternMatching {
-    static func idTags(in text: String) -> [(key: Substring, value: Substring)] {
+    static func identifierTags(in text: String) -> [(key: Substring, value: Substring)] {
         legacyID3TagRegex.matches(in: text).compactMap { match in
             guard let key = match[1]?.content, let value = match[2]?.content else {
                 return nil

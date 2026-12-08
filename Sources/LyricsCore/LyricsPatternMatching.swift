@@ -8,7 +8,7 @@ import Foundation
 /// and stays where the pieces are used.
 enum LyricsPatternMatching {
     /// Lines that are one `[key:value]` ID tag: each key and value, untrimmed.
-    static func idTags(in text: String) -> [(key: Substring, value: Substring)] {
+    static func identifierTags(in text: String) -> [(key: Substring, value: Substring)] {
         switch LyricsPatternEngine.current {
         case .regexBuilder:
             return text.matches(of: id3TagRegex).map { match in
@@ -16,7 +16,7 @@ enum LyricsPatternMatching {
                 return (key, value)
             }
         case .legacy:
-            return LegacyLyricsPatternMatching.idTags(in: text)
+            return LegacyLyricsPatternMatching.identifierTags(in: text)
         }
     }
 

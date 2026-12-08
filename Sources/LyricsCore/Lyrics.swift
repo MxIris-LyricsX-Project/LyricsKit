@@ -17,9 +17,9 @@ public final class Lyrics: LosslessStringConvertible {
 
     public convenience init?(_ description: String) {
         var idTags: [IDTagKey: String] = [:]
-        LyricsPatternMatching.idTags(in: description).forEach { idTag in
-            let key = idTag.key.trimmingCharacters(in: .whitespaces)
-            let value = idTag.value.trimmingCharacters(in: .whitespaces)
+        LyricsPatternMatching.identifierTags(in: description).forEach { identifierTag in
+            let key = identifierTag.key.trimmingCharacters(in: .whitespaces)
+            let value = identifierTag.value.trimmingCharacters(in: .whitespaces)
             if !value.isEmpty {
                 idTags[.init(key)] = value
             }
