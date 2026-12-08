@@ -5,7 +5,7 @@ import PackageDescription
 let package = Package(
     name: "LyricsKit",
     platforms: [
-        .macOS(.v10_15),
+        .macOS(.v14),
     ],
     products: [
         .library(
