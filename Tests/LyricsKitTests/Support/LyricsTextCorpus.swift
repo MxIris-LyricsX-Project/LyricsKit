@@ -5,8 +5,10 @@ import Foundation
 enum LyricsTextCorpus {
     /// Hand-picked inputs at the edges of the patterns: every kind of line
     /// break, whitespace the two regex engines could classify differently,
-    /// combining marks, emoji, non-ASCII decimal digits, and the shapes each
-    /// pattern almost matches.
+    /// combining marks, emoji, non-ASCII decimal digits, the shapes each
+    /// pattern almost matches, and Prepend characters (U+0600, U+06DD), which
+    /// join the character after them into one grapheme cluster, so a match can
+    /// only be found there by trying a start position inside a character.
     static let edgeCases: [String] = [
         "", "[00:01]", "[00:01.50]abc", "[00:01][00:02]abc【译】tail", "[00:01][tr]abc", "[00:01][00:02][tr]x",
         "[ti:Title]", "[ti: Title ]\r\n[ar:X]\r\n", "[00:01]a\r\n[00:02]b\r\n", "[00:01]a\r[00:02]b",
@@ -22,6 +24,9 @@ enum LyricsTextCorpus {
         "[+1:00]a", "[-1:00]a", "[--1:00]a", "[00:01]a【b】c【d】e", "[00:01]a【b", "[00:01]a【b\n】", "[00:01]【】",
         "[00:01]a】b", "\n\n[00:01]a", "\r\n\r\n[00:01]a\r\n", "[ti:a:b:c]", "[ti:]", "[:x]", "[[ti:x]]", "[ti:x] ",
         "[00:01.]a", "[00:.5]a", "[0:1.5.5]a",
+        "\u{600}[00:01]a", "\u{600}<0,0><500>", "\u{600}<a,1,2>", "x\u{6DD}[00:01]", "x\u{6DD}<100,1>",
+        "[00:01]a\u{600}【b】", "[ti:\u{600}]", "\u{600}3:25", "3\u{600}:25", "<\u{600},0,1>",
+        "[00:01]a\n\u{600}[00:02]b", "[00:01]a\n[00:01][tr]\u{600}x",
     ]
 
     /// Every fixture file's text, and every string inside the JSON fixtures,
@@ -115,7 +120,7 @@ enum LyricsTextCorpus {
     private static let randomStringTokens: [String] = [
         "[", "]", ":", ".", "+", "-", ",", "<", ">", "0", "1", "2", "5", "9", "12", "00", "【", "】",
         "\n", "\r", "\r\n", "\u{2028}", "\u{2029}", "\u{85}", "\u{0B}", "\u{0C}", " ", "\t", "\u{A0}", "\u{3000}",
-        "a", "x", "中", "ア", "e\u{301}", "\u{301}", "１", "٣", "𝟘", "👨‍👩‍👧", "😀", "ti", "ar", "offset",
+        "a", "x", "中", "ア", "e\u{301}", "\u{301}", "\u{600}", "\u{6DD}", "１", "٣", "𝟘", "👨‍👩‍👧", "😀", "ti", "ar", "offset",
         "[00:01.50]", "[01:02]", "[-1:00]", "[tr]", "[tt]", "<100,2>", "<500>", "<ab,1,3>", "[ti:", "【x】", "3:25",
     ]
 
