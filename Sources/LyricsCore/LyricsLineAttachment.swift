@@ -201,13 +201,12 @@ extension LyricsLine.Attachments {
         }
 
         public init?(_ description: String) {
-            let matchs = timeLineAttachmentRegex.matches(in: description)
-            self.tags = matchs.compactMap { Tag($0[1]!.string) }
+            self.tags = LyricsPatternMatching.inlineTimeTags(in: description).compactMap { Tag(String($0)) }
             guard !tags.isEmpty else {
                 return nil
             }
-            if let match = timeLineAttachmentDurationRegex.firstMatch(in: description) {
-                self.durationMSec = Int(match[1]!.content)
+            if let duration = LyricsPatternMatching.inlineTimeTagDuration(in: description) {
+                self.durationMSec = Int(duration)
             }
         }
     }
@@ -255,8 +254,7 @@ extension LyricsLine.Attachments {
         }
 
         public init?(_ description: String) {
-            let matchs = rangeAttachmentRegex.matches(in: description)
-            self.attributes = matchs.compactMap { Attribute($0[1]!.string) }
+            self.attributes = LyricsPatternMatching.rangeAttributes(in: description).compactMap { Attribute(String($0)) }
             guard !attributes.isEmpty else {
                 return nil
             }

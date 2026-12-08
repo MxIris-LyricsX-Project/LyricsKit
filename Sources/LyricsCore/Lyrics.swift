@@ -17,29 +17,27 @@ public final class Lyrics: LosslessStringConvertible {
 
     public convenience init?(_ description: String) {
         var idTags: [IDTagKey: String] = [:]
-        id3TagRegex.matches(in: description).forEach { match in
-            if let key = match[1]?.content.trimmingCharacters(in: .whitespaces),
-               let value = match[2]?.content.trimmingCharacters(in: .whitespaces),
-               !value.isEmpty {
+        LyricsPatternMatching.idTags(in: description).forEach { idTag in
+            let key = idTag.key.trimmingCharacters(in: .whitespaces)
+            let value = idTag.value.trimmingCharacters(in: .whitespaces)
+            if !value.isEmpty {
                 idTags[.init(key)] = value
             }
         }
 
-        let lines = lyricsLineRegex.matches(in: description).flatMap { match -> [LyricsLine] in
-            let timeTagStr = match[1]!.string
-            let timeTags = resolveTimeTag(timeTagStr)
+        let lines = LyricsPatternMatching.lyricsLines(in: description).flatMap { lyricsLine -> [LyricsLine] in
+            let positions = resolveTimeTag(String(lyricsLine.timeTags))
 
-            let lyricsContentStr = match[2]!.string
-            var line = LyricsLine(content: lyricsContentStr, position: 0)
+            var line = LyricsLine(content: String(lyricsLine.content), position: 0)
 
-            if let translationStr = match[3]?.string, !translationStr.isEmpty {
-                line.attachments[.translation()] = translationStr
+            if let translation = lyricsLine.translation, !translation.isEmpty {
+                line.attachments[.translation()] = String(translation)
             }
 
-            return timeTags.map { timeTag in
-                var l = line
-                l.position = timeTag
-                return l
+            return positions.map { position in
+                var positionedLine = line
+                positionedLine.position = position
+                return positionedLine
             }
         }.sorted {
             $0.position < $1.position
@@ -50,16 +48,15 @@ public final class Lyrics: LosslessStringConvertible {
         }
         self.init(lines: lines, idTags: idTags)
 
-        lyricsLineAttachmentRegex.matches(in: description).forEach { match in
-            let timeTagStr = match[1]!.string
-            let timeTags = resolveTimeTag(timeTagStr)
+        LyricsPatternMatching.attachmentLines(in: description).forEach { attachmentLine in
+            let positions = resolveTimeTag(String(attachmentLine.lastTimeTag))
 
-            let attachmentTagStr = match[2]!.string
-            let attachmentStr = match[3]?.string ?? ""
+            let attachmentTag = String(attachmentLine.tag)
+            let attachment = String(attachmentLine.content)
 
-            for timeTag in timeTags {
-                if case .found(at: let index) = lineIndex(of: timeTag) {
-                    self.lines[index].attachments[.init(attachmentTagStr)] = attachmentStr
+            for position in positions {
+                if case .found(at: let index) = lineIndex(of: position) {
+                    self.lines[index].attachments[.init(attachmentTag)] = attachment
                     if let timing = self.lines[index].attachments.synchronizedTextTiming,
                        !timing.isValid(forCharacterCount: self.lines[index].content.count) {
                         self.lines[index].attachments.synchronizedTextTiming = nil
@@ -143,13 +140,13 @@ extension Lyrics {
 
     public var length: TimeInterval? {
         get {
-            guard let len = idTags[.length],
-                  let match = base60TimeRegex.firstMatch(in: len) else {
+            guard let lengthTag = idTags[.length],
+                  let lengthComponents = LyricsPatternMatching.base60Time(in: lengthTag) else {
                 return nil
             }
-            let min = (match[1]?.content).flatMap(Double.init) ?? 0
-            let sec = Double(match[2]!.content) ?? 0
-            return min * 60 + sec
+            let minutes = lengthComponents.minutes.flatMap { Double($0) } ?? 0
+            let seconds = Double(lengthComponents.seconds) ?? 0
+            return minutes * 60 + seconds
         }
         set {
             guard let newValue = newValue else {
