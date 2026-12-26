@@ -82,6 +82,10 @@ extension LyricsProviders.NetEase: _LyricsProvider {
         let lyrics: Lyrics
         let transLrc = (singleLyricsResponse.tlyric?.fixedLyric).flatMap(Lyrics.init(_:))
         if let yrc = singleLyricsResponse.yrc?.fixedLyric, let parsed = Lyrics(netEaseYrcContent: yrc) {
+            // Not `tlyric`: timed to `lrc`, it would only land on the few lines
+            // whose times happen to agree.
+            let wordTimedTranslation = (singleLyricsResponse.ytlrc?.fixedLyric).flatMap(Lyrics.init(_:))
+            wordTimedTranslation.map(parsed.merge)
             lyrics = parsed
         } else if let kLrc = (singleLyricsResponse.klyric?.fixedLyric).flatMap(Lyrics.init(netEaseKLyricContent:)) {
             transLrc.map(kLrc.forceMerge)

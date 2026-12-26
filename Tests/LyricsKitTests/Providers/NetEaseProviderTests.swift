@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+@testable import LyricsCore
 @testable import LyricsService
 
 struct NetEaseProviderTests {
@@ -47,6 +48,38 @@ struct NetEaseProviderTests {
         #expect(first.idTags[.album] == "Test Album")
         #expect(first.idTags[.lrcBy] == "TestUser")
         #expect(first.metadata.serviceToken == "111111")
+    }
+
+    // MARK: - Translations of word-timed lyrics
+
+    @Test func wordTimedLyricsCarryTheTranslationTimedToThem() async throws {
+        let lyrics = try await firstLyrics(fixture: "NetEase/lyrics_word_timed_translated.json")
+
+        #expect(lyrics.lines.allSatisfy { $0.attachments.timetag != nil })
+        #expect(lyrics.lines.map { $0.attachments.translation() } == [
+            "word-timed first", "word-timed second", "word-timed third",
+        ])
+    }
+
+    /// `tlyric` is timed to the line-timed track. Merged into the word-timed
+    /// one it would land on the few lines whose times happen to agree and mark
+    /// the lyrics as translated, so without `ytlrc` they stay untranslated.
+    @Test func wordTimedLyricsIgnoreTheTranslationTimedToTheOtherTrack() async throws {
+        let lyrics = try await firstLyrics(fixture: "NetEase/lyrics_word_timed_line_translation_only.json")
+
+        #expect(lyrics.lines.allSatisfy { $0.attachments.timetag != nil })
+        #expect(lyrics.lines.allSatisfy { $0.attachments.translation() == nil })
+        #expect(!lyrics.metadata.attachmentTags.contains(.translation()))
+    }
+
+    private func firstLyrics(fixture name: String) async throws -> Lyrics {
+        let mock = MockHTTPClient()
+        mock.stub(host: "music.163.com",
+                  response: .data(try FixtureLoader.data(named: "NetEase/search.json")))
+        mock.stub(hostContains: "interface3.music.163.com",
+                  response: .data(try FixtureLoader.data(named: name)))
+        let provider = LyricsProviders.NetEase(httpClient: mock)
+        return try #require(try await collect(provider.lyrics(for: infoRequest)).first)
     }
 
     @Test func processingFailsWhenLyricsEmpty() async throws {

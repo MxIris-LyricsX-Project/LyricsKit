@@ -1,0 +1,8 @@
+{
+  "lrc": { "lyric": "[00:01.000]first line\n[00:05.200]second line\n[00:09.100]third line" },
+  "klyric": null,
+  "tlyric": { "lyric": "[00:01.000]line-timed first\n[00:05.200]line-timed second\n[00:09.100]line-timed third" },
+  "yrc": { "lyric": "[1000,800](1000,400,0)first (1400,400,0)line\n[5000,900](5000,500,0)second (5500,400,0)line\n[9000,700](9000,300,0)third (9300,400,0)line" },
+  "ytlrc": { "lyric": "[00:01.000]word-timed first\n[00:05.000]word-timed second\n[00:09.000]word-timed third" },
+  "lyricUser": { "nickname": "TestUser" }
+}

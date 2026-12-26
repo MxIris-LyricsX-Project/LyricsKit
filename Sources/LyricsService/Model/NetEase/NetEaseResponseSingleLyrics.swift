@@ -6,6 +6,9 @@ struct NetEaseResponseSingleLyrics: Decodable {
     let tlyric: Lyric?
     let lyricUser: User?
     let yrc: Lyric?
+    /// The translation timed to `yrc`. `tlyric` is timed to `lrc`, whose lines
+    /// start at slightly different times.
+    let ytlrc: Lyric?
     // let sgc: Bool
     // let sfy: Bool
     // let qfy: Bool
