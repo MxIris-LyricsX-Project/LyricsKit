@@ -116,7 +116,7 @@ extension LyricsProviders.AppleMusic: _LyricsProvider {
 
         // Apple Music requires `&l=<lang>` to include translations in the TTML
         // response. Without it, `<translations/>` is always empty.
-        let language = await resolveLanguage()
+        let language = Self.resolveLanguage(override: options.languageOverride)
         let path = "/v1/catalog/\(storefront)/songs/\(songID)/syllable-lyrics"
             + "?l=\(language)&extend=ttmlLocalizations"
 
@@ -187,13 +187,23 @@ extension LyricsProviders.AppleMusic: _LyricsProvider {
         return id
     }
 
-    /// Override or `Locale.preferredLanguages` first entry, capped to 5 chars.
-    private func resolveLanguage() async -> String {
-        if let override = options.languageOverride, !override.isEmpty {
+    /// Resolves the BCP-47 language tag sent in `l=` from an explicit override
+    /// or the first non-empty entry in `preferredLanguages`.
+    static func resolveLanguage(
+        override: String?,
+        preferredLanguages: [String] = Locale.preferredLanguages
+    ) -> String {
+        if let override = override?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !override.isEmpty {
             return override
         }
-        return Locale.preferredLanguages.first.flatMap { String($0.prefix(5)) }
-            ?? "zh-Hans"
+        if let preferred = preferredLanguages
+            .lazy
+            .map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+            .first(where: { !$0.isEmpty }) {
+            return preferred
+        }
+        return "zh-Hans"
     }
 
     /// Catalog search via amp-api (Route A transport). Manually URL-encodes
