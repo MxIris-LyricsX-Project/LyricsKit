@@ -80,34 +80,51 @@ extension LyricsProviders.AppleMusic: _LyricsProvider {
 
     func search(for request: LyricsSearchRequest) async throws -> [LyricsToken] {
         let storefront = try await resolveStorefront()
+        let songs = try await Self.searchSongs(for: request.searchTerm) { term in
+            try await self.catalogSearch(term: term, storefront: storefront)
+        }
+        return songs.map { LyricsToken(song: $0) }
+    }
 
-        let searchTerm: String
+    static func searchSongs(
+        for searchTerm: LyricsSearchRequest.SearchTerm,
+        catalogSearch: (String) async throws -> [AppleMusicCatalogSong]
+    ) async throws -> [AppleMusicCatalogSong] {
+        let primaryTerm: String
         let filterArtist: String?
         let fallbackKeyword: String?
-        switch request.searchTerm {
+        switch searchTerm {
         case .keyword(let keyword):
-            searchTerm = keyword
+            primaryTerm = keyword
             filterArtist = nil
             fallbackKeyword = nil
         case .info(let title, let artist):
-            searchTerm = title
-            filterArtist = artist.lowercased()
-            fallbackKeyword = "\(title) \(artist)"
+            primaryTerm = title
+            let trimmedArtist = artist.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmedArtist.isEmpty {
+                filterArtist = nil
+                fallbackKeyword = nil
+            } else {
+                filterArtist = trimmedArtist.lowercased()
+                fallbackKeyword = "\(title) \(trimmedArtist)"
+            }
         }
 
-        var songs = try await catalogSearch(term: searchTerm, storefront: storefront)
-        var filtered = applyArtistFilter(songs: songs, artist: filterArtist)
-
-        // Title-only + artist filter sometimes yields nothing (artist is romanized
-        // away or stored as a slightly different string). Apple Music's own
-        // search engine matches title + artist together and rarely misses, so
-        // fall back to a combined keyword search.
-        if filtered.isEmpty, let fallback = fallbackKeyword {
-            songs = try await catalogSearch(term: fallback, storefront: storefront)
-            filtered = applyArtistFilter(songs: songs, artist: filterArtist)
+        let primarySongs = try await catalogSearch(primaryTerm)
+        let filteredPrimary = applyArtistFilter(songs: primarySongs, artist: filterArtist)
+        if !filteredPrimary.isEmpty || fallbackKeyword == nil {
+            return filteredPrimary
         }
 
-        return filtered.map { LyricsToken(song: $0) }
+        // Title-only + artist filter sometimes yields nothing (either the artist
+        // was outside the title-only top 10, or the artist is romanized /
+        // stored in a different script). Apple Music's own search engine matches
+        // title + artist together, so fall back to a combined keyword search:
+        // prefer songs that match the artist filter when any do, and otherwise
+        // keep Apple Music's combined results for downstream ranking.
+        let fallbackSongs = try await catalogSearch(fallbackKeyword!)
+        let filteredFallback = applyArtistFilter(songs: fallbackSongs, artist: filterArtist)
+        return filteredFallback.isEmpty ? fallbackSongs : filteredFallback
     }
 
     func fetch(with token: LyricsToken) async throws -> Lyrics {
@@ -217,12 +234,16 @@ extension LyricsProviders.AppleMusic: _LyricsProvider {
     /// Keep only songs whose `artistName` overlaps with the requested artist.
     /// `contains` in both directions tolerates "artist A, artist B" and
     /// "artist A (feat. X)" variations.
-    private func applyArtistFilter(songs: [AppleMusicCatalogSong], artist: String?)
+    static func applyArtistFilter(songs: [AppleMusicCatalogSong], artist: String?)
         -> [AppleMusicCatalogSong] {
-        guard let artist else { return songs }
+        guard let artist = artist?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !artist.isEmpty else {
+            return songs
+        }
+        let normalizedArtist = artist.lowercased()
         return songs.filter {
             let candidate = $0.artistName.lowercased()
-            return candidate.contains(artist) || artist.contains(candidate)
+            return candidate.contains(normalizedArtist) || normalizedArtist.contains(candidate)
         }
     }
 }
