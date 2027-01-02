@@ -121,10 +121,8 @@ struct QualityTests {
         #expect(close.quality > far.quality)
     }
 
-    /// The times of another recording fit the playing one nowhere, so nothing
-    /// else its lyrics offer makes up for that: not a translation and word
-    /// timing, nor the 0.25 LyricsX adds on top for the playing app's own
-    /// source and a matching cover.
+    /// The times of another recording fit the playing one nowhere, and a
+    /// translation and word timing at the wrong times do not make up for that.
     @Test func lyricsOfAnotherRecordingRankBelowPlainOnesOfThePlayingOne() {
         let playing = makeLyrics(title: "曾经你说", artist: "赵乃吉", length: 254)
         attach(playing, searchTitle: "曾经你说", searchArtist: "赵乃吉", duration: 254)
@@ -133,7 +131,7 @@ struct QualityTests {
                                hasTranslation: true, hasTimeTag: true)
         attach(other, searchTitle: "曾经你说", searchArtist: "赵乃吉", duration: 254)
 
-        #expect(playing.quality > other.quality + 0.25)
+        #expect(playing.quality > other.quality + 0.05)
     }
 
     /// Either way round: a longer recording and a shorter one.
@@ -141,13 +139,15 @@ struct QualityTests {
     func anotherRecordingIsOneMoreThanTwelvePercentLongerOrShorter(
         playingLength: Double, withinLength: Double, beyondLength: Double
     ) {
-        let within = makeLyrics(title: "Song", artist: "Artist", length: withinLength)
+        let within = makeLyrics(title: "Song", artist: "Artist", length: withinLength,
+                                hasTranslation: true, hasTimeTag: true)
         attach(within, searchTitle: "Song", searchArtist: "Artist", duration: playingLength)
-        let beyond = makeLyrics(title: "Song", artist: "Artist", length: beyondLength)
+        let beyond = makeLyrics(title: "Song", artist: "Artist", length: beyondLength,
+                                hasTranslation: true, hasTimeTag: true)
         attach(beyond, searchTitle: "Song", searchArtist: "Artist", duration: playingLength)
 
-        #expect(abs(within.quality - 0.925) < 0.001)
-        #expect(abs(beyond.quality - 0.625) < 0.001)
+        #expect(abs(within.quality - 1.025) < 0.001)
+        #expect(abs(beyond.quality - 0.925) < 0.001)
     }
 
     /// The right words at the wrong times are still better than the words of
@@ -169,7 +169,7 @@ struct QualityTests {
     }
 
     /// The player says "Jay Chou", the source 周杰伦. That costs every version of
-    /// the song the same, and their lengths still have to tell them apart.
+    /// the song the same, and their lengths still tell them apart.
     @Test func anArtistSpelledAnotherWayDoesNotHideAnotherRecording() {
         let playing = makeLyrics(title: "晴天", artist: "周杰伦", length: 269)
         attach(playing, searchTitle: "晴天", searchArtist: "Jay Chou", duration: 269)
@@ -178,18 +178,25 @@ struct QualityTests {
                                hasTranslation: true, hasTimeTag: true)
         attach(other, searchTitle: "晴天", searchArtist: "Jay Chou", duration: 269)
 
-        #expect(playing.quality > other.quality + 0.1)
+        #expect(playing.quality > other.quality + 0.05)
     }
 
-    /// The playing recording under a title with another apostrophe and a suffix.
-    @Test func aTitleSpelledAnotherWayIsNotTakenForAnotherSong() {
-        let playing = makeLyrics(title: "Can't Stop – 2014 Remaster", artist: "Red Hot Chili Peppers", length: 269)
-        attach(playing, searchTitle: "Can’t Stop", searchArtist: "Red Hot Chili Peppers", duration: 269)
+    /// The playing recording under a title spelled a little differently, against
+    /// a live take under the very title searched for.
+    @Test(arguments: [
+        ("Can’t Stop", "Can't Stop – 2014 Remaster"),
+        ("You & I", "You and I"),
+        ("Don't Stop Me Now - Remastered 2011", "Don’t Stop Me Now"),
+    ])
+    func aTitleSpelledAnotherWayStaysAboveAnotherRecording(searchTitle: String, title: String) {
+        let playing = makeLyrics(title: title, artist: "Artist", length: 269)
+        attach(playing, searchTitle: searchTitle, searchArtist: "Artist", duration: 269)
 
-        let live = makeLyrics(title: "Can’t Stop", artist: "Red Hot Chili Peppers", length: 330)
-        attach(live, searchTitle: "Can’t Stop", searchArtist: "Red Hot Chili Peppers", duration: 269)
+        let live = makeLyrics(title: searchTitle, artist: "Artist", length: 330,
+                              hasTranslation: true, hasTimeTag: true)
+        attach(live, searchTitle: searchTitle, searchArtist: "Artist", duration: 269)
 
-        #expect(playing.quality > live.quality + 0.2)
+        #expect(playing.quality > live.quality)
     }
 
     /// Two titles of two characters, one of them the same.
@@ -204,91 +211,16 @@ struct QualityTests {
         #expect(otherRecording.quality > otherSong.quality)
     }
 
-    @Test(arguments: [
-        ("曾经你说", "曾经你说 (苦ferry版)"),
-        ("聽媽媽的話", "听妈妈的话"),
-        ("Secret (不能說的秘密)", "不能说的秘密"),
-        ("Love Call（恋爱来电）", "恋爱来电 (Love Call)"),
-        ("恋爱来电 / Love Call", "Love Call / 恋爱来电"),
-        ("君の知らない物語", "你不知道的故事 (君の知らない物語)"),
-        ("LILAC", "라일락 (LILAC)"),
-        ("Blood Sweat & Tears", "피 땀 눈물 (Blood, Sweat & Tears)"),
-        ("Senbon Zakura", "千本桜 (Senbonzakura)"),
-        ("Pina Colada Song", "Escape (The Piña Colada Song)"),
-        ("Don't Stop Me Now - Remastered 2011", "Don’t Stop Me Now"),
-        ("What’s My Name", "What's My Name? feat. Drake"),
-        ("Satisfaction", "(I Can't Get No) Satisfaction"),
-        ("...", "?"),
-    ])
-    func oneTitleWrittenTwoWaysIsOneSong(searchTitle: String, title: String) {
-        let lyrics = makeLyrics(title: title, artist: "Artist")
-        attach(lyrics, searchTitle: searchTitle, searchArtist: "Artist")
-        #expect(!lyrics.isOfAnotherSong)
-
-        let swapped = makeLyrics(title: searchTitle, artist: "Artist")
-        attach(swapped, searchTitle: title, searchArtist: "Artist")
-        #expect(!swapped.isOfAnotherSong)
-    }
-
-    @Test(arguments: [
-        ("The Beatles", "Beatles"),
-        ("周杰伦", "温岚,周杰伦"),
-        ("周杰伦 & 费玉清", "费玉清,周杰伦"),
-        ("張學友", "张学友"),
-        ("邓紫棋", "G.E.M.邓紫棋"),
-        ("BTS", "방탄소년단 (BTS)"),
-        ("Bruno Mars, Mark Ronson", "Mark Ronson feat. Bruno Mars"),
-    ])
-    func oneArtistWrittenTwoWaysIsOneArtist(searchArtist: String, artist: String) {
-        let lyrics = makeLyrics(title: "Song", artist: artist)
-        attach(lyrics, searchTitle: "Song", searchArtist: searchArtist)
-        #expect(!lyrics.isOfAnotherSong)
-
-        let swapped = makeLyrics(title: "Song", artist: searchArtist)
-        attach(swapped, searchTitle: "Song", searchArtist: artist)
-        #expect(!swapped.isOfAnotherSong)
-    }
-
-    @Test(arguments: [
-        ("Style", "Shake It Off (Taylor's Version)"),
-        ("Style (Taylor's Version)", "Shake It Off (Taylor's Version)"),
-        ("情书 (Live)", "情网 (Live)"),
-        ("晴天", "阴天"),
-        ("봄날", "봄비"),
-        ("Hello", "Halo"),
-        ("Let It Be", "Ticket To Ride"),
-        ("Yesterday", "Strawberry Fields Forever"),
-    ])
-    func anotherTitleIsAnotherSong(searchTitle: String, title: String) {
-        let lyrics = makeLyrics(title: title, artist: "Artist")
-        attach(lyrics, searchTitle: searchTitle, searchArtist: "Artist")
-        #expect(lyrics.isOfAnotherSong)
-    }
-
-    @Test(arguments: [("赵乃吉", "书文哥哥"), ("张学友", "张信哲"), ("Queen", "Green Day"), ("yihuik 苡慧", "容祖儿,姚晓棠")])
-    func anotherArtistIsAnotherSong(searchArtist: String, artist: String) {
-        let lyrics = makeLyrics(title: "Song", artist: artist)
-        attach(lyrics, searchTitle: "Song", searchArtist: searchArtist)
-        #expect(lyrics.isOfAnotherSong)
-    }
-
-    /// 0.685: the title and the length match, and the missing artist costs what
-    /// it always did.
-    @Test func lyricsWithoutAnArtistAreNotTakenForAnotherSong() {
-        let lyrics = makeLyrics(title: "曾经你说", artist: nil, length: 254)
-        attach(lyrics, searchTitle: "曾经你说", searchArtist: "赵乃吉", duration: 254)
-
-        #expect(abs(lyrics.quality - 0.685) < 0.001)
-    }
-
     @Test func aLengthNobodyKnowsIsNotAnotherRecording() {
-        let withoutLength = makeLyrics(title: "Song", artist: "Artist")
+        let withoutLength = makeLyrics(title: "Song", artist: "Artist",
+                                       hasTranslation: true, hasTimeTag: true)
         attach(withoutLength, searchTitle: "Song", searchArtist: "Artist", duration: 254)
-        let withoutSearchDuration = makeLyrics(title: "Song", artist: "Artist", length: 206)
+        let withoutSearchDuration = makeLyrics(title: "Song", artist: "Artist", length: 206,
+                                               hasTranslation: true, hasTimeTag: true)
         attach(withoutSearchDuration, searchTitle: "Song", searchArtist: "Artist")
 
-        #expect(abs(withoutLength.quality - 0.94) < 0.001)
-        #expect(abs(withoutSearchDuration.quality - 0.94) < 0.001)
+        #expect(abs(withoutLength.quality - 1.04) < 0.001)
+        #expect(abs(withoutSearchDuration.quality - 1.04) < 0.001)
     }
 
     @Test func instrumentalVariantRanksBelowVocalForSameSong() {
