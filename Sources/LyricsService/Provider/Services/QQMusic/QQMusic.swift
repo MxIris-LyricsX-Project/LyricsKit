@@ -140,16 +140,24 @@ extension LyricsProviders.QQMusic: _LyricsProvider {
             lrc.merge(translation: transLrc)
         }
 
+        let songDetail = await fetchSongDetail(songMid: songToken.mid)
         lrc.applyMetadata(
             title: songToken.name,
             artist: songToken.singers.joined(separator: ","),
-            artworkURL: await fetchAlbumCoverURL(songMid: songToken.mid),
+            length: songDetail?.duration,
+            artworkURL: songDetail?.albumCoverURL,
             serviceToken: "\(songToken.mid)"
         )
         return lrc
     }
 
-    private func fetchAlbumCoverURL(songMid: String) async -> URL? {
+    /// The song's cover and duration, which the lyrics response does not carry.
+    ///
+    /// The duration is what tells the versions of a song apart: QQ Music lists
+    /// them under one name, often with one cover. It comes from here rather
+    /// than from the search results because only one of the two search APIs
+    /// returns it, and that one is rate limited after a dozen searches.
+    private func fetchSongDetail(songMid: String) async -> QQResponseSongDetail.Songinfo.SongData.TrackInfo? {
         let requestBody: [String: Any] = [
             "comm": ["ct": 24, "cv": 0],
             "songinfo": [
@@ -166,11 +174,20 @@ extension LyricsProviders.QQMusic: _LyricsProvider {
             headers: ["Content-Type": "application/json"],
             body: bodyData
         )
-        guard let response: QQResponseSongDetail = try? await performer.performJSON(endpoint),
-              !response.songinfo.data.trackInfo.album.mid.isEmpty else {
-            return nil
-        }
-        let albumMid = response.songinfo.data.trackInfo.album.mid
-        return URL(string: "https://y.gtimg.cn/music/photo_new/T002R800x800M000\(albumMid).jpg")
+        let response: QQResponseSongDetail? = try? await performer.performJSON(endpoint)
+        return response?.songinfo.data.trackInfo
+    }
+}
+
+extension QQResponseSongDetail.Songinfo.SongData.TrackInfo {
+    fileprivate var albumCoverURL: URL? {
+        guard !album.mid.isEmpty else { return nil }
+        return URL(string: "https://y.gtimg.cn/music/photo_new/T002R800x800M000\(album.mid).jpg")
+    }
+
+    /// `nil` when QQ Music does not say, which it may also write as zero.
+    fileprivate var duration: TimeInterval? {
+        guard let interval, interval > 0 else { return nil }
+        return interval
     }
 }

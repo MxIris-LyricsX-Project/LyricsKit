@@ -11,6 +11,8 @@ struct QQResponseSongDetail: Decodable {
 
             struct TrackInfo: Decodable {
                 let album: Album
+                /// The song's duration in seconds.
+                let interval: Double?
 
                 struct Album: Decodable {
                     let mid: String
@@ -18,6 +20,7 @@ struct QQResponseSongDetail: Decodable {
 
                 private enum CodingKeys: String, CodingKey {
                     case album
+                    case interval
                 }
             }
 
