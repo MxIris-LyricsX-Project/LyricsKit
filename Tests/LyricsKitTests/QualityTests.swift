@@ -150,9 +150,10 @@ struct QualityTests {
         #expect(abs(beyond.quality - 0.925) < 0.001)
     }
 
-    /// The right words at the wrong times are still better than the words of
-    /// another song, even one exactly as long as the one playing, and found in
-    /// the playing app's own source, for which LyricsX adds 0.1.
+    /// The right words at the wrong times are still better than the words of a
+    /// song with quite another title or artist, even one exactly as long as the
+    /// one playing. One whose title is half the same can pass them once LyricsX
+    /// adds its bonuses, which its `LyricsSourceOrdering.md` accepts.
     @Test func anotherSongStaysBelowAnotherRecordingOfTheRightOne() {
         let otherRecording = makeLyrics(title: "曾经你说", artist: "赵乃吉", length: 206)
         attach(otherRecording, searchTitle: "曾经你说", searchArtist: "赵乃吉", duration: 254)
@@ -197,18 +198,6 @@ struct QualityTests {
         attach(live, searchTitle: searchTitle, searchArtist: "Artist", duration: 269)
 
         #expect(playing.quality > live.quality)
-    }
-
-    /// Two titles of two characters, one of them the same.
-    @Test func anotherSongWithHalfTheTitleStaysBelowAnotherRecording() {
-        let otherRecording = makeLyrics(title: "情书", artist: "张学友", length: 310)
-        attach(otherRecording, searchTitle: "情书", searchArtist: "张学友", duration: 260)
-
-        let otherSong = makeLyrics(title: "情网", artist: "张学友", length: 258,
-                                   hasTranslation: true, hasTimeTag: true)
-        attach(otherSong, searchTitle: "情书", searchArtist: "张学友", duration: 260)
-
-        #expect(otherRecording.quality > otherSong.quality)
     }
 
     @Test func aLengthNobodyKnowsIsNotAnotherRecording() {

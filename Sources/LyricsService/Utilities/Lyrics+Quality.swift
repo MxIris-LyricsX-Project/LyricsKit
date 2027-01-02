@@ -55,8 +55,9 @@ extension Lyrics {
         var quality = max(0.0, min(1.0, base))
         // Lyrics timed to another recording fit the playing one nowhere, which
         // the duration's weight alone makes cost less than a translation and
-        // word timing win back. So they earn neither. They lose nothing more,
-        // or another song that happens to be as long would pass them.
+        // word timing win back. So they earn neither. They lose nothing more:
+        // that would put more of the other songs that happen to be as long as
+        // the one playing ahead of them.
         if !isOfAnotherRecording {
             if metadata.hasTranslation {
                 quality += translationBonus
