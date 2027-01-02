@@ -204,6 +204,74 @@ struct QualityTests {
         #expect(otherRecording.quality > otherSong.quality)
     }
 
+    @Test(arguments: [
+        ("曾经你说", "曾经你说 (苦ferry版)"),
+        ("聽媽媽的話", "听妈妈的话"),
+        ("Secret (不能說的秘密)", "不能说的秘密"),
+        ("Love Call（恋爱来电）", "恋爱来电 (Love Call)"),
+        ("恋爱来电 / Love Call", "Love Call / 恋爱来电"),
+        ("君の知らない物語", "你不知道的故事 (君の知らない物語)"),
+        ("LILAC", "라일락 (LILAC)"),
+        ("Blood Sweat & Tears", "피 땀 눈물 (Blood, Sweat & Tears)"),
+        ("Senbon Zakura", "千本桜 (Senbonzakura)"),
+        ("Pina Colada Song", "Escape (The Piña Colada Song)"),
+        ("Don't Stop Me Now - Remastered 2011", "Don’t Stop Me Now"),
+        ("What’s My Name", "What's My Name? feat. Drake"),
+        ("Satisfaction", "(I Can't Get No) Satisfaction"),
+        ("...", "?"),
+    ])
+    func oneTitleWrittenTwoWaysIsOneSong(searchTitle: String, title: String) {
+        let lyrics = makeLyrics(title: title, artist: "Artist")
+        attach(lyrics, searchTitle: searchTitle, searchArtist: "Artist")
+        #expect(!lyrics.isOfAnotherSong)
+
+        let swapped = makeLyrics(title: searchTitle, artist: "Artist")
+        attach(swapped, searchTitle: title, searchArtist: "Artist")
+        #expect(!swapped.isOfAnotherSong)
+    }
+
+    @Test(arguments: [
+        ("The Beatles", "Beatles"),
+        ("周杰伦", "温岚,周杰伦"),
+        ("周杰伦 & 费玉清", "费玉清,周杰伦"),
+        ("張學友", "张学友"),
+        ("邓紫棋", "G.E.M.邓紫棋"),
+        ("BTS", "방탄소년단 (BTS)"),
+        ("Bruno Mars, Mark Ronson", "Mark Ronson feat. Bruno Mars"),
+    ])
+    func oneArtistWrittenTwoWaysIsOneArtist(searchArtist: String, artist: String) {
+        let lyrics = makeLyrics(title: "Song", artist: artist)
+        attach(lyrics, searchTitle: "Song", searchArtist: searchArtist)
+        #expect(!lyrics.isOfAnotherSong)
+
+        let swapped = makeLyrics(title: "Song", artist: searchArtist)
+        attach(swapped, searchTitle: "Song", searchArtist: artist)
+        #expect(!swapped.isOfAnotherSong)
+    }
+
+    @Test(arguments: [
+        ("Style", "Shake It Off (Taylor's Version)"),
+        ("Style (Taylor's Version)", "Shake It Off (Taylor's Version)"),
+        ("情书 (Live)", "情网 (Live)"),
+        ("晴天", "阴天"),
+        ("봄날", "봄비"),
+        ("Hello", "Halo"),
+        ("Let It Be", "Ticket To Ride"),
+        ("Yesterday", "Strawberry Fields Forever"),
+    ])
+    func anotherTitleIsAnotherSong(searchTitle: String, title: String) {
+        let lyrics = makeLyrics(title: title, artist: "Artist")
+        attach(lyrics, searchTitle: searchTitle, searchArtist: "Artist")
+        #expect(lyrics.isOfAnotherSong)
+    }
+
+    @Test(arguments: [("赵乃吉", "书文哥哥"), ("张学友", "张信哲"), ("Queen", "Green Day"), ("yihuik 苡慧", "容祖儿,姚晓棠")])
+    func anotherArtistIsAnotherSong(searchArtist: String, artist: String) {
+        let lyrics = makeLyrics(title: "Song", artist: artist)
+        attach(lyrics, searchTitle: "Song", searchArtist: searchArtist)
+        #expect(lyrics.isOfAnotherSong)
+    }
+
     /// 0.685: the title and the length match, and the missing artist costs what
     /// it always did.
     @Test func lyricsWithoutAnArtistAreNotTakenForAnotherSong() {

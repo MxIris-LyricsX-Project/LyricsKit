@@ -39,14 +39,24 @@ private let anotherRecordingLengthTolerance = 0.12
 private let anotherRecordingPenalty = 0.3
 
 // Subtracted when the lyrics belong to another song. As much as for another
-// recording, or a song that happens to be as long as the one playing would pass
-// the right words at other times. Lyrics can lose both: a source may only spell
-// the artist another way, and then the length still has to tell its versions
+// recording, so that the two stay as far apart as their names and lengths put
+// them, or a song that happens to be as long as the one playing would pass the
+// right words at other times. Lyrics can lose both: a source may only name the
+// artist in another language, and then the length still has to tell its versions
 // apart.
 private let anotherSongPenalty = 0.3
 
-// Below this similarity a title or an artist names another song.
-private let sameSongSimilarity = 0.5
+// Two names with more of their characters in common than this are one, spelled
+// two ways. 情书 and 情网 share half, "Hello" and "Halo" six in ten.
+private let sameNameSimilarity = 0.6
+
+// What sets a suffix or a translation off from a title, and one artist from the
+// next. Full-width ones are folded to these first.
+private let titleSeparators = ["(", ")", "[", "]", "【", "】", "/", " - ", " – ", " — "]
+private let artistSeparators = [
+    "(", ")", "[", "]", "【", "】", "/", ",", "、", "&", ";",
+    " featuring ", " feat. ", " feat ", " ft. ",
+]
 
 // Title fragments that mark an accompaniment / off-vocal variant users
 // almost never want lyrics for. Matched case-insensitively as substrings,
@@ -110,15 +120,19 @@ extension Lyrics {
         return !alternateVersionKeywords.contains(where: { searchText.contains($0) })
     }
 
-    /// True when the title or the artist is not the one searched for. A missing
-    /// one proves nothing, and neither does a keyword, which does not say which
-    /// part of it names which.
-    private var isOfAnotherSong: Bool {
-        guard case .info? = metadata.request?.searchTerm else { return false }
-        let hasTitle = idTags[.title]?.isEmpty == false
-        let hasArtist = idTags[.artist]?.isEmpty == false
-        return (hasTitle && titleQuality < sameSongSimilarity)
-            || (hasArtist && artistQuality < sameSongSimilarity)
+    /// True when the title or the artist cannot be the one searched for. A
+    /// missing one proves nothing, and neither does a keyword, which does not
+    /// say which part of it names which.
+    ///
+    /// The scores above cannot tell: they compare letters in order, which finds
+    /// all of "Style" in "Shake It Off (Taylor's Version)" and little of
+    /// "Beatles" in "The Beatles".
+    var isOfAnotherSong: Bool {
+        guard case .info(let searchTitle, let searchArtist)? = metadata.request?.searchTerm else {
+            return false
+        }
+        return !isOneTitle(idTags[.title] ?? "", searchTitle)
+            || !isOneArtist(idTags[.artist] ?? "", searchArtist)
     }
 
     /// True when the lyrics' length says they were timed to another recording
@@ -168,7 +182,7 @@ extension Lyrics {
         case .info(let searchTitle, _)?:
             guard !searchTitle.isEmpty else { return neutralScore }
             guard let title = idTags[.title], !title.isEmpty else { return missingTagScore }
-            return titleSimilarity(title.lowercased(), searchTitle.lowercased())
+            return clampedSimilarity(title.lowercased(), searchTitle.lowercased())
         case .keyword(let keyword)?:
             guard let title = idTags[.title], !title.isEmpty else { return neutralScore }
             return clampedContainmentSimilarity(title.lowercased(), in: keyword.lowercased())
@@ -221,33 +235,6 @@ private func clampedSimilarity(_ a: String, _ b: String) -> Double {
     return max(0.0, min(1.0, similarity(s1: a, s2: b)))
 }
 
-/// `similarity` leaves out whatever the longer string has besides the shorter
-/// one, so that a suffix costs a title nothing. But the letters of a short title
-/// are easily found in another one, all of "Style" in "Shake It Off (Taylor's
-/// Version)". So unless one title is part of the other, the names without their
-/// suffixes are compared as a whole too, and that counts when it finds two names.
-private func titleSimilarity(_ title: String, _ searchTitle: String) -> Double {
-    let looseSimilarity = clampedSimilarity(title, searchTitle)
-    let name = titleWithoutSuffix(title)
-    let searchName = titleWithoutSuffix(searchTitle)
-    guard !title.contains(searchName), !searchTitle.contains(name) else {
-        return looseSimilarity
-    }
-    let longerCount = max(name.count, searchName.count)
-    let wholeSimilarity = 1 - Double(name.distance(to: searchName)) / Double(longerCount)
-    return wholeSimilarity < sameSongSimilarity ? min(looseSimilarity, wholeSimilarity) : looseSimilarity
-}
-
-/// The title up to its first bracket or dash, or all of it when it starts with
-/// one: "(I Can't Get No) Satisfaction".
-private func titleWithoutSuffix(_ title: String) -> String {
-    let suffixStart = ["(", "（", "[", "【", " - "]
-        .compactMap { title.range(of: $0)?.lowerBound }
-        .min() ?? title.endIndex
-    let name = title[..<suffixStart].trimmingCharacters(in: .whitespaces)
-    return name.isEmpty ? title : name
-}
-
 private func clampedContainmentSimilarity(_ a: String, in b: String) -> Double {
     return max(0.0, min(1.0, similarity(s1: a, in: b)))
 }
@@ -264,4 +251,49 @@ private func similarity(s1: String, in s2: String) -> Double {
     guard len > 0 else { return 1 }
     let diff = s1.distance(to: s2, insertionCost: 0)
     return Double(len - diff) / Double(len)
+}
+
+/// Whether two titles can be one, written two ways. Only what comes before the
+/// first separator is looked for in the other title: what follows may be a
+/// suffix other songs have as well, such as "(Live)". A title that merely starts
+/// with the other one, 后来的我们 and 后来, cannot be told from one with a suffix.
+private func isOneTitle(_ title: String, _ otherTitle: String) -> Bool {
+    let parts = nameParts(of: title, separators: titleSeparators)
+    let otherParts = nameParts(of: otherTitle, separators: titleSeparators)
+    guard let name = parts.first, let otherName = otherParts.first else { return true }
+    return otherParts.joined().contains(name)
+        || parts.joined().contains(otherName)
+        || wholeSimilarity(name, otherName) > sameNameSimilarity
+}
+
+/// Whether two artist names can be one, written two ways. One artist in common
+/// is enough: sources differ in who they list, and in which order.
+private func isOneArtist(_ artist: String, _ otherArtist: String) -> Bool {
+    let parts = nameParts(of: artist, separators: artistSeparators)
+    let otherParts = nameParts(of: otherArtist, separators: artistSeparators)
+    guard !parts.isEmpty, !otherParts.isEmpty else { return true }
+    let whole = parts.joined()
+    let otherWhole = otherParts.joined()
+    return parts.contains { otherWhole.contains($0) }
+        || otherParts.contains { whole.contains($0) }
+        || wholeSimilarity(whole, otherWhole) > sameNameSimilarity
+}
+
+/// The letters and digits of each part of a name, without what sources write
+/// differently: case, width, accents, punctuation, spaces, and traditional or
+/// simplified Chinese.
+private func nameParts(of name: String, separators: [String]) -> [String] {
+    let folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
+    let simplified = folded.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? folded
+    return separators
+        .reduce([simplified]) { parts, separator in
+            parts.flatMap { $0.components(separatedBy: separator) }
+        }
+        .map { part in part.filter { $0.isLetter || $0.isNumber } }
+        .filter { !$0.isEmpty }
+}
+
+/// How much of the longer name the two share, from 0 to 1.
+private func wholeSimilarity(_ name: String, _ otherName: String) -> Double {
+    1 - Double(name.distance(to: otherName)) / Double(max(name.count, otherName.count))
 }
