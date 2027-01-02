@@ -168,6 +168,53 @@ struct QualityTests {
         #expect(otherRecording.quality > otherArtist.quality + 0.1)
     }
 
+    /// The player says "Jay Chou", the source 周杰伦. That costs every version of
+    /// the song the same, and their lengths still have to tell them apart.
+    @Test func anArtistSpelledAnotherWayDoesNotHideAnotherRecording() {
+        let playing = makeLyrics(title: "晴天", artist: "周杰伦", length: 269)
+        attach(playing, searchTitle: "晴天", searchArtist: "Jay Chou", duration: 269)
+
+        let other = makeLyrics(title: "晴天", artist: "周杰伦", length: 200,
+                               hasTranslation: true, hasTimeTag: true)
+        attach(other, searchTitle: "晴天", searchArtist: "Jay Chou", duration: 269)
+
+        #expect(playing.quality > other.quality + 0.1)
+    }
+
+    /// Every letter of "Style" is in the other title, in the same order.
+    @Test func aShortTitleIsNotFoundInTheLettersOfAnotherOne() {
+        let otherRecording = makeLyrics(title: "Style", artist: "Taylor Swift", length: 275)
+        attach(otherRecording, searchTitle: "Style", searchArtist: "Taylor Swift", duration: 231)
+
+        let otherSong = makeLyrics(title: "Shake It Off (Taylor's Version)", artist: "Taylor Swift",
+                                   length: 219, hasTranslation: true, hasTimeTag: true)
+        attach(otherSong, searchTitle: "Style", searchArtist: "Taylor Swift", duration: 231)
+
+        #expect(otherRecording.quality > otherSong.quality + 0.1)
+    }
+
+    @Test(arguments: [
+        ("曾经你说", "曾经你说 (苦ferry版)"),
+        ("Love Call（恋爱来电）", "恋爱来电 (Love Call)"),
+        ("Don't Stop Me Now - Remastered 2011", "Don’t Stop Me Now"),
+        ("(I Can't Get No) Satisfaction", "I Can't Get No Satisfaction"),
+    ])
+    func oneTitleWrittenTwoWaysIsOneSong(searchTitle: String, title: String) {
+        let lyrics = makeLyrics(title: title, artist: "Artist")
+        attach(lyrics, searchTitle: searchTitle, searchArtist: "Artist")
+
+        #expect(lyrics.quality > 0.7)
+    }
+
+    /// 0.685: the title and the length match, and the missing artist costs what
+    /// it always did.
+    @Test func lyricsWithoutAnArtistAreNotTakenForAnotherSong() {
+        let lyrics = makeLyrics(title: "曾经你说", artist: nil, length: 254)
+        attach(lyrics, searchTitle: "曾经你说", searchArtist: "赵乃吉", duration: 254)
+
+        #expect(abs(lyrics.quality - 0.685) < 0.001)
+    }
+
     @Test func aLengthNobodyKnowsIsNotAnotherRecording() {
         let withoutLength = makeLyrics(title: "Song", artist: "Artist")
         attach(withoutLength, searchTitle: "Song", searchArtist: "Artist", duration: 254)
