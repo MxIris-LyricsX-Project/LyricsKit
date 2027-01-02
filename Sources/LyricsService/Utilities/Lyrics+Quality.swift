@@ -34,12 +34,16 @@ private let anotherRecordingLengthTolerance = 0.12
 // Subtracted when the lyrics belong to another recording than the one searched
 // for, whose times fit it nowhere. The duration's own weight costs them 0.075,
 // less than a translation and word timing win back, so another version could
-// still come first; with this they cannot, whatever else they offer. They
-// stay in the results, for the song no other lyrics are found for.
-//
-// Another song is another recording too and loses as much, or one that happens
-// to be as long as the song playing would pass the right words at other times.
+// still come first. They stay in the results, for the song no other lyrics are
+// found for.
 private let anotherRecordingPenalty = 0.3
+
+// Subtracted when the lyrics belong to another song. As much as for another
+// recording, or a song that happens to be as long as the one playing would pass
+// the right words at other times. Lyrics can lose both: a source may only spell
+// the artist another way, and then the length still has to tell its versions
+// apart.
+private let anotherSongPenalty = 0.3
 
 // Below this similarity a title or an artist names another song.
 private let sameSongSimilarity = 0.5
@@ -74,7 +78,10 @@ extension Lyrics {
         if isUnwantedAlternateVersion {
             quality -= alternateVersionPenalty
         }
-        if isOfAnotherSong || isOfAnotherRecording {
+        if isOfAnotherSong {
+            quality -= anotherSongPenalty
+        }
+        if isOfAnotherRecording {
             quality -= anotherRecordingPenalty
         }
         metadata.quality = quality
@@ -103,11 +110,15 @@ extension Lyrics {
         return !alternateVersionKeywords.contains(where: { searchText.contains($0) })
     }
 
-    /// True when the title or the artist is not the one searched for. A keyword
-    /// does not say which part of it names which, so it proves nothing.
+    /// True when the title or the artist is not the one searched for. A missing
+    /// one proves nothing, and neither does a keyword, which does not say which
+    /// part of it names which.
     private var isOfAnotherSong: Bool {
         guard case .info? = metadata.request?.searchTerm else { return false }
-        return titleQuality < sameSongSimilarity || artistQuality < sameSongSimilarity
+        let hasTitle = idTags[.title]?.isEmpty == false
+        let hasArtist = idTags[.artist]?.isEmpty == false
+        return (hasTitle && titleQuality < sameSongSimilarity)
+            || (hasArtist && artistQuality < sameSongSimilarity)
     }
 
     /// True when the lyrics' length says they were timed to another recording
@@ -157,7 +168,7 @@ extension Lyrics {
         case .info(let searchTitle, _)?:
             guard !searchTitle.isEmpty else { return neutralScore }
             guard let title = idTags[.title], !title.isEmpty else { return missingTagScore }
-            return clampedSimilarity(title.lowercased(), searchTitle.lowercased())
+            return titleSimilarity(title.lowercased(), searchTitle.lowercased())
         case .keyword(let keyword)?:
             guard let title = idTags[.title], !title.isEmpty else { return neutralScore }
             return clampedContainmentSimilarity(title.lowercased(), in: keyword.lowercased())
@@ -208,6 +219,33 @@ extension String {
 
 private func clampedSimilarity(_ a: String, _ b: String) -> Double {
     return max(0.0, min(1.0, similarity(s1: a, s2: b)))
+}
+
+/// `similarity` leaves out whatever the longer string has besides the shorter
+/// one, so that a suffix costs a title nothing. But the letters of a short title
+/// are easily found in another one, all of "Style" in "Shake It Off (Taylor's
+/// Version)". So unless one title is part of the other, the names without their
+/// suffixes are compared as a whole too, and that counts when it finds two names.
+private func titleSimilarity(_ title: String, _ searchTitle: String) -> Double {
+    let looseSimilarity = clampedSimilarity(title, searchTitle)
+    let name = titleWithoutSuffix(title)
+    let searchName = titleWithoutSuffix(searchTitle)
+    guard !title.contains(searchName), !searchTitle.contains(name) else {
+        return looseSimilarity
+    }
+    let longerCount = max(name.count, searchName.count)
+    let wholeSimilarity = 1 - Double(name.distance(to: searchName)) / Double(longerCount)
+    return wholeSimilarity < sameSongSimilarity ? min(looseSimilarity, wholeSimilarity) : looseSimilarity
+}
+
+/// The title up to its first bracket or dash, or all of it when it starts with
+/// one: "(I Can't Get No) Satisfaction".
+private func titleWithoutSuffix(_ title: String) -> String {
+    let suffixStart = ["(", "（", "[", "【", " - "]
+        .compactMap { title.range(of: $0)?.lowerBound }
+        .min() ?? title.endIndex
+    let name = title[..<suffixStart].trimmingCharacters(in: .whitespaces)
+    return name.isEmpty ? title : name
 }
 
 private func clampedContainmentSimilarity(_ a: String, in b: String) -> Double {
