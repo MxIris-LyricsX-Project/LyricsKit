@@ -36,7 +36,13 @@ private let anotherRecordingLengthTolerance = 0.12
 // less than a translation and word timing win back, so another version could
 // still come first; with this they cannot, whatever else they offer. They
 // stay in the results, for the song no other lyrics are found for.
+//
+// Another song is another recording too and loses as much, or one that happens
+// to be as long as the song playing would pass the right words at other times.
 private let anotherRecordingPenalty = 0.3
+
+// Below this similarity a title or an artist names another song.
+private let sameSongSimilarity = 0.5
 
 // Title fragments that mark an accompaniment / off-vocal variant users
 // almost never want lyrics for. Matched case-insensitively as substrings,
@@ -68,7 +74,7 @@ extension Lyrics {
         if isUnwantedAlternateVersion {
             quality -= alternateVersionPenalty
         }
-        if isOfAnotherRecording {
+        if isOfAnotherSong || isOfAnotherRecording {
             quality -= anotherRecordingPenalty
         }
         metadata.quality = quality
@@ -95,6 +101,13 @@ extension Lyrics {
             return true
         }
         return !alternateVersionKeywords.contains(where: { searchText.contains($0) })
+    }
+
+    /// True when the title or the artist is not the one searched for. A keyword
+    /// does not say which part of it names which, so it proves nothing.
+    private var isOfAnotherSong: Bool {
+        guard case .info? = metadata.request?.searchTerm else { return false }
+        return titleQuality < sameSongSimilarity || artistQuality < sameSongSimilarity
     }
 
     /// True when the lyrics' length says they were timed to another recording
