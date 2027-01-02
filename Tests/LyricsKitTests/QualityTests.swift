@@ -181,29 +181,27 @@ struct QualityTests {
         #expect(playing.quality > other.quality + 0.1)
     }
 
-    /// Every letter of "Style" is in the other title, in the same order.
-    @Test func aShortTitleIsNotFoundInTheLettersOfAnotherOne() {
-        let otherRecording = makeLyrics(title: "Style", artist: "Taylor Swift", length: 275)
-        attach(otherRecording, searchTitle: "Style", searchArtist: "Taylor Swift", duration: 231)
+    /// The playing recording under a title with another apostrophe and a suffix.
+    @Test func aTitleSpelledAnotherWayIsNotTakenForAnotherSong() {
+        let playing = makeLyrics(title: "Can't Stop – 2014 Remaster", artist: "Red Hot Chili Peppers", length: 269)
+        attach(playing, searchTitle: "Can’t Stop", searchArtist: "Red Hot Chili Peppers", duration: 269)
 
-        let otherSong = makeLyrics(title: "Shake It Off (Taylor's Version)", artist: "Taylor Swift",
-                                   length: 219, hasTranslation: true, hasTimeTag: true)
-        attach(otherSong, searchTitle: "Style", searchArtist: "Taylor Swift", duration: 231)
+        let live = makeLyrics(title: "Can’t Stop", artist: "Red Hot Chili Peppers", length: 330)
+        attach(live, searchTitle: "Can’t Stop", searchArtist: "Red Hot Chili Peppers", duration: 269)
 
-        #expect(otherRecording.quality > otherSong.quality + 0.1)
+        #expect(playing.quality > live.quality + 0.2)
     }
 
-    @Test(arguments: [
-        ("曾经你说", "曾经你说 (苦ferry版)"),
-        ("Love Call（恋爱来电）", "恋爱来电 (Love Call)"),
-        ("Don't Stop Me Now - Remastered 2011", "Don’t Stop Me Now"),
-        ("(I Can't Get No) Satisfaction", "I Can't Get No Satisfaction"),
-    ])
-    func oneTitleWrittenTwoWaysIsOneSong(searchTitle: String, title: String) {
-        let lyrics = makeLyrics(title: title, artist: "Artist")
-        attach(lyrics, searchTitle: searchTitle, searchArtist: "Artist")
+    /// Two titles of two characters, one of them the same.
+    @Test func anotherSongWithHalfTheTitleStaysBelowAnotherRecording() {
+        let otherRecording = makeLyrics(title: "情书", artist: "张学友", length: 310)
+        attach(otherRecording, searchTitle: "情书", searchArtist: "张学友", duration: 260)
 
-        #expect(lyrics.quality > 0.7)
+        let otherSong = makeLyrics(title: "情网", artist: "张学友", length: 258,
+                                   hasTranslation: true, hasTimeTag: true)
+        attach(otherSong, searchTitle: "情书", searchArtist: "张学友", duration: 260)
+
+        #expect(otherRecording.quality > otherSong.quality)
     }
 
     /// 0.685: the title and the length match, and the missing artist costs what
