@@ -27,6 +27,17 @@ private let minimalDurationQuality = 0.5
 // without sinking the candidate so far that it disappears.
 private let alternateVersionPenalty = 0.3
 
+// Two lengths further apart than this share of the longer one belong to two
+// recordings of the song: a live take, a remix, a cut.
+private let anotherRecordingLengthTolerance = 0.12
+
+// Subtracted when the lyrics belong to another recording than the one searched
+// for, whose times fit it nowhere. The duration's own weight costs them 0.075,
+// less than a translation and word timing win back, so another version could
+// still come first; with this they cannot, whatever else they offer. They
+// stay in the results, for the song no other lyrics are found for.
+private let anotherRecordingPenalty = 0.3
+
 // Title fragments that mark an accompaniment / off-vocal variant users
 // almost never want lyrics for. Matched case-insensitively as substrings,
 // so "(Instrumental)", "Karaoke ver.", and "纯音乐版" all trigger.
@@ -57,6 +68,9 @@ extension Lyrics {
         if isUnwantedAlternateVersion {
             quality -= alternateVersionPenalty
         }
+        if isOfAnotherRecording {
+            quality -= anotherRecordingPenalty
+        }
         metadata.quality = quality
         return quality
     }
@@ -81,6 +95,17 @@ extension Lyrics {
             return true
         }
         return !alternateVersionKeywords.contains(where: { searchText.contains($0) })
+    }
+
+    /// True when the lyrics' length says they were timed to another recording
+    /// than the one searched for. Not when either length is unknown: that
+    /// proves nothing.
+    private var isOfAnotherRecording: Bool {
+        guard let length, length > 0,
+              let searchDuration = metadata.request?.duration, searchDuration > 0 else {
+            return false
+        }
+        return abs(length - searchDuration) / max(length, searchDuration) > anotherRecordingLengthTolerance
     }
 
     public func isMatched() -> Bool {
