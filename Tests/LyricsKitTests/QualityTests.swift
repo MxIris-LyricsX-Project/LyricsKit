@@ -150,6 +150,24 @@ struct QualityTests {
         #expect(abs(beyond.quality - 0.625) < 0.001)
     }
 
+    /// The right words at the wrong times are still better than the words of
+    /// another song, even one exactly as long as the one playing, and found in
+    /// the playing app's own source, for which LyricsX adds 0.1.
+    @Test func anotherSongStaysBelowAnotherRecordingOfTheRightOne() {
+        let otherRecording = makeLyrics(title: "曾经你说", artist: "赵乃吉", length: 206)
+        attach(otherRecording, searchTitle: "曾经你说", searchArtist: "赵乃吉", duration: 254)
+
+        let otherSong = makeLyrics(title: "总以为来日方长", artist: "赵乃吉", length: 254,
+                                   hasTranslation: true, hasTimeTag: true)
+        attach(otherSong, searchTitle: "曾经你说", searchArtist: "赵乃吉", duration: 254)
+        let otherArtist = makeLyrics(title: "曾经你说", artist: "书文哥哥", length: 254,
+                                     hasTranslation: true, hasTimeTag: true)
+        attach(otherArtist, searchTitle: "曾经你说", searchArtist: "赵乃吉", duration: 254)
+
+        #expect(otherRecording.quality > otherSong.quality + 0.1)
+        #expect(otherRecording.quality > otherArtist.quality + 0.1)
+    }
+
     @Test func aLengthNobodyKnowsIsNotAnotherRecording() {
         let withoutLength = makeLyrics(title: "Song", artist: "Artist")
         attach(withoutLength, searchTitle: "Song", searchArtist: "Artist", duration: 254)
