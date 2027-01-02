@@ -59,6 +59,65 @@ struct QQMusicProviderTests {
         #expect(first.metadata.artworkURL?.absoluteString.contains("albumMid123") == true)
     }
 
+    /// QQ Music lists every version of a song under one name, with one cover:
+    /// 曾经你说 by 赵乃吉 is 254 s long, its 苦ferry版 206 s, and nothing but the
+    /// duration of the song detail tells their lyrics apart. Without it both
+    /// scored the same and the other version's lyrics went on screen.
+    @Test func aVersionOfAnotherLengthScoresBelowTheOnePlaying() async throws {
+        let mock = MockHTTPClient()
+        mock.stub(path: "/splcloud/fcgi-bin/smartbox_new.fcg",
+                  response: .error(URLError(.notConnectedToInternet)))
+        for (songMid, seconds) in [("otherVersionMid", 206), ("playingVersionMid", 254)] {
+            mock.stub(matching: { request in
+                let body = String(data: request.httpBody ?? Data(), encoding: .utf8) ?? ""
+                return body.contains("get_song_detail_yqq") && body.contains(songMid)
+            }, response: .data(Data("""
+            {"songinfo": {"data": {"track_info": {"interval": \(seconds), "album": {"mid": "sharedAlbumMid"}}}}}
+            """.utf8)))
+        }
+        mock.stub(path: "/cgi-bin/musicu.fcg", response: .data(Data("""
+        {"req_1": {"code": 0, "data": {"body": {"song": {"list": [
+            {"id": 1, "mid": "otherVersionMid", "name": "曾经你说", "singer": [{"name": "赵乃吉"}]},
+            {"id": 2, "mid": "playingVersionMid", "name": "曾经你说", "singer": [{"name": "赵乃吉"}]}
+        ]}}}}}
+        """.utf8)))
+        mock.stub(path: "/qqmusic/fcgi-bin/lyric_download.fcg",
+                  response: .data(try FixtureLoader.data(named: "QQMusic/lyrics.xml")))
+
+        let provider = LyricsProviders.QQMusic(httpClient: mock)
+        let request = LyricsSearchRequest(
+            searchTerm: .info(title: "曾经你说", artist: "赵乃吉"),
+            duration: 254,
+            limit: 5
+        )
+        let lyrics = try await collect(provider.lyrics(for: request))
+
+        let otherVersion = try #require(lyrics.first { $0.metadata.serviceToken == "otherVersionMid" })
+        let playingVersion = try #require(lyrics.first { $0.metadata.serviceToken == "playingVersionMid" })
+        #expect(otherVersion.length == 206)
+        #expect(playingVersion.length == 254)
+        #expect(playingVersion.metadata.artworkURL == otherVersion.metadata.artworkURL)
+        // Wider than the 0.02 within which LyricsX calls two scores equal.
+        #expect(playingVersion.quality - otherVersion.quality > 0.02)
+    }
+
+    @Test(arguments: [#""interval": 0, "#, ""])
+    func aSongDetailWithoutADurationStillGivesTheCover(intervalField: String) async throws {
+        let mock = MockHTTPClient()
+        mock.stub(path: "/splcloud/fcgi-bin/smartbox_new.fcg",
+                  response: .data(try FixtureLoader.data(named: "QQMusic/search1.json")))
+        mock.stub(path: "/cgi-bin/musicu.fcg", response: .data(Data("""
+        {"songinfo": {"data": {"track_info": {\(intervalField)"album": {"mid": "albumMid123"}}}}}
+        """.utf8)))
+        mock.stub(path: "/qqmusic/fcgi-bin/lyric_download.fcg",
+                  response: .data(try FixtureLoader.data(named: "QQMusic/lyrics.xml")))
+
+        let provider = LyricsProviders.QQMusic(httpClient: mock)
+        let lyrics = try #require(try await collect(provider.lyrics(for: infoRequest)).first)
+        #expect(lyrics.length == nil)
+        #expect(lyrics.metadata.artworkURL?.absoluteString.contains("albumMid123") == true)
+    }
+
     @Test func sourceKanaBecomesFuriganaAttachments() async throws {
         let mock = MockHTTPClient()
         mock.stub(path: "/splcloud/fcgi-bin/smartbox_new.fcg",
