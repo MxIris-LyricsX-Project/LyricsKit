@@ -28,35 +28,9 @@ private let minimalDurationQuality = 0.5
 private let alternateVersionPenalty = 0.3
 
 // Two lengths further apart than this share of the longer one belong to two
-// recordings of the song: a live take, a remix, a cut.
+// recordings of the song: a live take, a remix, a cut. LyricsX goes by the same
+// share for the bonuses it adds (`Lyrics.isOfAnotherRecording` there).
 private let anotherRecordingLengthTolerance = 0.12
-
-// Subtracted when the lyrics belong to another recording than the one searched
-// for, whose times fit it nowhere. The duration's own weight costs them 0.075,
-// less than a translation and word timing win back, so another version could
-// still come first. They stay in the results, for the song no other lyrics are
-// found for.
-private let anotherRecordingPenalty = 0.3
-
-// Subtracted when the lyrics belong to another song. As much as for another
-// recording, so that the two stay as far apart as their names and lengths put
-// them, or a song that happens to be as long as the one playing would pass the
-// right words at other times. Lyrics can lose both: a source may only name the
-// artist in another language, and then the length still has to tell its versions
-// apart.
-private let anotherSongPenalty = 0.3
-
-// Two names with more of their characters in common than this are one, spelled
-// two ways. 情书 and 情网 share half, "Hello" and "Halo" six in ten.
-private let sameNameSimilarity = 0.6
-
-// What sets a suffix or a translation off from a title, and one artist from the
-// next. Full-width ones are folded to these first.
-private let titleSeparators = ["(", ")", "[", "]", "【", "】", "/", " - ", " – ", " — "]
-private let artistSeparators = [
-    "(", ")", "[", "]", "【", "】", "/", ",", "、", "&", ";",
-    " featuring ", " feat. ", " feat ", " ft. ",
-]
 
 // Title fragments that mark an accompaniment / off-vocal variant users
 // almost never want lyrics for. Matched case-insensitively as substrings,
@@ -79,20 +53,20 @@ extension Lyrics {
                  + titleQuality * titleWeight
                  + durationQuality * durationWeight
         var quality = max(0.0, min(1.0, base))
-        if metadata.hasTranslation {
-            quality += translationBonus
-        }
-        if metadata.attachmentTags.contains(.timetag) {
-            quality += inlineTimeTagBonus
+        // Lyrics timed to another recording fit the playing one nowhere, which
+        // the duration's weight alone makes cost less than a translation and
+        // word timing win back. So they earn neither. They lose nothing more,
+        // or another song that happens to be as long would pass them.
+        if !isOfAnotherRecording {
+            if metadata.hasTranslation {
+                quality += translationBonus
+            }
+            if metadata.attachmentTags.contains(.timetag) {
+                quality += inlineTimeTagBonus
+            }
         }
         if isUnwantedAlternateVersion {
             quality -= alternateVersionPenalty
-        }
-        if isOfAnotherSong {
-            quality -= anotherSongPenalty
-        }
-        if isOfAnotherRecording {
-            quality -= anotherRecordingPenalty
         }
         metadata.quality = quality
         return quality
@@ -118,21 +92,6 @@ extension Lyrics {
             return true
         }
         return !alternateVersionKeywords.contains(where: { searchText.contains($0) })
-    }
-
-    /// True when the title or the artist cannot be the one searched for. A
-    /// missing one proves nothing, and neither does a keyword, which does not
-    /// say which part of it names which.
-    ///
-    /// The scores above cannot tell: they compare letters in order, which finds
-    /// all of "Style" in "Shake It Off (Taylor's Version)" and little of
-    /// "Beatles" in "The Beatles".
-    var isOfAnotherSong: Bool {
-        guard case .info(let searchTitle, let searchArtist)? = metadata.request?.searchTerm else {
-            return false
-        }
-        return !isOneTitle(idTags[.title] ?? "", searchTitle)
-            || !isOneArtist(idTags[.artist] ?? "", searchArtist)
     }
 
     /// True when the lyrics' length says they were timed to another recording
@@ -251,49 +210,4 @@ private func similarity(s1: String, in s2: String) -> Double {
     guard len > 0 else { return 1 }
     let diff = s1.distance(to: s2, insertionCost: 0)
     return Double(len - diff) / Double(len)
-}
-
-/// Whether two titles can be one, written two ways. Only what comes before the
-/// first separator is looked for in the other title: what follows may be a
-/// suffix other songs have as well, such as "(Live)". A title that merely starts
-/// with the other one, 后来的我们 and 后来, cannot be told from one with a suffix.
-private func isOneTitle(_ title: String, _ otherTitle: String) -> Bool {
-    let parts = nameParts(of: title, separators: titleSeparators)
-    let otherParts = nameParts(of: otherTitle, separators: titleSeparators)
-    guard let name = parts.first, let otherName = otherParts.first else { return true }
-    return otherParts.joined().contains(name)
-        || parts.joined().contains(otherName)
-        || wholeSimilarity(name, otherName) > sameNameSimilarity
-}
-
-/// Whether two artist names can be one, written two ways. One artist in common
-/// is enough: sources differ in who they list, and in which order.
-private func isOneArtist(_ artist: String, _ otherArtist: String) -> Bool {
-    let parts = nameParts(of: artist, separators: artistSeparators)
-    let otherParts = nameParts(of: otherArtist, separators: artistSeparators)
-    guard !parts.isEmpty, !otherParts.isEmpty else { return true }
-    let whole = parts.joined()
-    let otherWhole = otherParts.joined()
-    return parts.contains { otherWhole.contains($0) }
-        || otherParts.contains { whole.contains($0) }
-        || wholeSimilarity(whole, otherWhole) > sameNameSimilarity
-}
-
-/// The letters and digits of each part of a name, without what sources write
-/// differently: case, width, accents, punctuation, spaces, and traditional or
-/// simplified Chinese.
-private func nameParts(of name: String, separators: [String]) -> [String] {
-    let folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive], locale: nil)
-    let simplified = folded.applyingTransform(StringTransform("Hant-Hans"), reverse: false) ?? folded
-    return separators
-        .reduce([simplified]) { parts, separator in
-            parts.flatMap { $0.components(separatedBy: separator) }
-        }
-        .map { part in part.filter { $0.isLetter || $0.isNumber } }
-        .filter { !$0.isEmpty }
-}
-
-/// How much of the longer name the two share, from 0 to 1.
-private func wholeSimilarity(_ name: String, _ otherName: String) -> Double {
-    1 - Double(name.distance(to: otherName)) / Double(max(name.count, otherName.count))
 }
