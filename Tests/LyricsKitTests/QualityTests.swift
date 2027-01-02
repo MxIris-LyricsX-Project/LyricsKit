@@ -121,6 +121,45 @@ struct QualityTests {
         #expect(close.quality > far.quality)
     }
 
+    /// The times of another recording fit the playing one nowhere, so nothing
+    /// else its lyrics offer makes up for that: not a translation and word
+    /// timing, nor the 0.25 LyricsX adds on top for the playing app's own
+    /// source and a matching cover.
+    @Test func lyricsOfAnotherRecordingRankBelowPlainOnesOfThePlayingOne() {
+        let playing = makeLyrics(title: "曾经你说", artist: "赵乃吉", length: 254)
+        attach(playing, searchTitle: "曾经你说", searchArtist: "赵乃吉", duration: 254)
+
+        let other = makeLyrics(title: "曾经你说", artist: "赵乃吉", length: 206,
+                               hasTranslation: true, hasTimeTag: true)
+        attach(other, searchTitle: "曾经你说", searchArtist: "赵乃吉", duration: 254)
+
+        #expect(playing.quality > other.quality + 0.25)
+    }
+
+    /// Either way round: a longer recording and a shorter one.
+    @Test(arguments: [(200.0, 226.0, 228.0), (250.0, 221.0, 219.0)])
+    func anotherRecordingIsOneMoreThanTwelvePercentLongerOrShorter(
+        playingLength: Double, withinLength: Double, beyondLength: Double
+    ) {
+        let within = makeLyrics(title: "Song", artist: "Artist", length: withinLength)
+        attach(within, searchTitle: "Song", searchArtist: "Artist", duration: playingLength)
+        let beyond = makeLyrics(title: "Song", artist: "Artist", length: beyondLength)
+        attach(beyond, searchTitle: "Song", searchArtist: "Artist", duration: playingLength)
+
+        #expect(abs(within.quality - 0.925) < 0.001)
+        #expect(abs(beyond.quality - 0.625) < 0.001)
+    }
+
+    @Test func aLengthNobodyKnowsIsNotAnotherRecording() {
+        let withoutLength = makeLyrics(title: "Song", artist: "Artist")
+        attach(withoutLength, searchTitle: "Song", searchArtist: "Artist", duration: 254)
+        let withoutSearchDuration = makeLyrics(title: "Song", artist: "Artist", length: 206)
+        attach(withoutSearchDuration, searchTitle: "Song", searchArtist: "Artist")
+
+        #expect(abs(withoutLength.quality - 0.94) < 0.001)
+        #expect(abs(withoutSearchDuration.quality - 0.94) < 0.001)
+    }
+
     @Test func instrumentalVariantRanksBelowVocalForSameSong() {
         // User's bug: searching "月亮爱过日落" returned the 伴奏 (accompaniment)
         // version above the real vocal version on NetEase because their
